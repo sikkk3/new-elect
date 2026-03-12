@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>학급 임원 선거</title>
+  <link href="https://fonts.googleapis.com/css2?family=Nanum+Gothic:wght@400;700;800&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0;}
+    body{font-family:'Nanum Gothic',sans-serif;background:linear-gradient(160deg,#0a1628 0%,#0d2137 55%,#0a1628 100%);min-height:100vh;color:#f0f0f0;}
+    input,select,button{font-family:'Nanum Gothic',sans-serif;}
+    .page{display:none;min-height:100vh;}
+    .page.active{display:flex;flex-direction:column;}
+    .center{align-items:center;justify-content:center;}
+    .card{background:rgba(255,255,255,0.04);backdrop-filter:blur(10px);border:1.5px solid rgba(255,255,255,0.08);border-radius:24px;padding:28px;}
+    .btn{border:none;border-radius:14px;padding:14px 28px;font-size:16px;font-weight:800;cursor:pointer;width:100%;transition:opacity .2s;font-family:'Nanum Gothic',sans-serif;}
+    .btn-green{background:linear-gradient(135deg,#52b788,#2d6a4f);color:#fff;box-shadow:0 4px 20px rgba(82,183,136,.35);}
+    .btn-blue{background:linear-gradient(135deg,#1e3a5f,#0d2137);color:#fff;box-shadow:0 4px 20px rgba(77,150,255,.2);}
+    .btn-ghost{background:rgba(255,255,255,0.06);color:#f0f0f0;box-shadow:none;}
+    .btn-red{background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,.25);color:#f87171;box-shadow:none;}
+    .btn:disabled{opacity:.4;cursor:not-allowed;}
+    .input{background:rgba(255,255,255,0.06);border:1.5px solid rgba(255,255,255,0.12);border-radius:12px;padding:12px 16px;color:#f0f0f0;font-size:15px;width:100%;outline:none;}
+    .input::placeholder{color:#4b5563;}
+    .input option{background:#0d2137;}
+    .label{color:#9ca3af;font-size:13px;margin-bottom:6px;display:block;}
+    .topbar{background:rgba(0,0,0,0.35);backdrop-filter:blur(12px);border-bottom:1px solid rgba(255,255,255,0.07);padding:13px 20px;position:sticky;top:0;z-index:10;}
+    .topbar-inner{max-width:640px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:14px;}
+    .topbar-title{font-size:16px;font-weight:800;}
+    .topbar-sub{font-size:12px;color:#6b7280;}
+    .content{max-width:640px;margin:0 auto;padding:24px 16px;width:100%;display:flex;flex-direction:column;gap:20px;}
+    .section-title{font-size:15px;font-weight:800;color:#f0f0f0;margin-bottom:16px;}
+    .gap-col{display:flex;flex-direction:column;gap:12px;}
+    .gap-row{display:flex;gap:10px;}
+    .badge{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:5px 14px;font-size:13px;font-weight:700;}
+    .phase-row{display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:16px;border:1.5px solid rgba(255,255,255,0.06);transition:all .3s;margin-bottom:10px;}
+    .result-bar-wrap{margin-bottom:18px;}
+    .result-bar-bg{background:rgba(255,255,255,0.06);border-radius:99px;height:12px;overflow:hidden;}
+    .result-bar-fill{height:100%;border-radius:99px;transition:width 1s cubic-bezier(.4,0,.2,1);}
+    .cand-card{border-radius:20px;padding:22px 24px;cursor:pointer;transition:all .22s;display:flex;align-items:center;gap:18px;border:2px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.04);}
+    .cand-card.selected{transform:scale(1.025);}
+    .cand-avatar{width:60px;height:60px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:26px;}
+    .cand-check{width:28px;height:28px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:14px;color:#fff;transition:all .2s;border:2px solid rgba(255,255,255,0.15);}
+    table{width:100%;border-collapse:collapse;font-size:13px;}
+    th{color:#9ca3af;font-weight:600;text-align:left;padding:8px 10px;white-space:nowrap;font-size:12px;border-bottom:1px solid rgba(255,255,255,0.1);}
+    td{padding:10px 10px;white-space:nowrap;border-bottom:1px solid rgba(255,255,255,0.04);}
+    tr:nth-child(even){background:rgba(255,255,255,0.02);}
+    .tag{padding:2px 9px;border-radius:99px;font-weight:700;font-size:12px;}
+    .mono{font-family:monospace;font-size:11px;letter-spacing:.5px;padding:2px 8px;border-radius:6px;}
+    .spinner{width:40px;height:40px;border:3px solid rgba(255,255,255,0.1);border-top:3px solid #52b788;border-radius:50%;animation:spin 1s linear infinite;margin:40px auto;}
+    @keyframes spin{to{transform:rotate(360deg);}}
+    .confetti-canvas{position:fixed;top:0;left:0;pointer-events:none;z-index:9999;}
+    #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1f2937;border:1px solid rgba(255,255,255,0.1);color:#f0f0f0;padding:12px 24px;border-radius:14px;font-size:14px;font-weight:700;z-index:9998;opacity:0;transition:opacity .3s;pointer-events:none;}
+    #toast.show{opacity:1;}
+
+    /* ══ 이름 선택 전용 스타일 ══ */
+    .name-search-wrap{position:relative;margin-bottom:4px;}
+    .name-search-wrap .search-icon{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:16px;color:#6b7280;pointer-events:none;}
+    .name-search-input{background:rgba(255,255,255,0.06);border:1.5px solid rgba(255,255,255,0.12);border-radius:14px;padding:14px 16px 14px 40px;color:#f0f0f0;font-size:15px;width:100%;outline:none;transition:border-color .2s;}
+    .name-search-input:focus{border-color:rgba(82,183,136,0.5);}
+    .name-search-input::placeholder{color:#4b5563;}
+    .name-list-container{max-height:52vh;overflow-y:auto;border-radius:18px;border:1.5px solid rgba(255,255,255,0.06);background:rgba(255,255,255,0.02);}
+    .name-list-container::-webkit-scrollbar{width:5px;}
+    .name-list-container::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.12);border-radius:3px;}
+    .name-item{display:flex;align-items:center;gap:14px;padding:15px 18px;border-bottom:1px solid rgba(255,255,255,0.04);cursor:pointer;transition:all .15s;}
+    .name-item:last-child{border-bottom:none;}
+    .name-item:hover:not(.voted){background:rgba(82,183,136,0.08);}
+    .name-item:active:not(.voted){background:rgba(82,183,136,0.15);transform:scale(0.985);}
+    .name-item.voted{opacity:.4;cursor:not-allowed;}
+    .name-item.voted:hover{background:transparent;}
+    .name-num{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#fff;flex-shrink:0;}
+    .name-text{font-size:16px;font-weight:700;color:#f0f0f0;flex:1;}
+    .voted-badge{font-size:11px;font-weight:700;padding:4px 12px;border-radius:99px;background:rgba(255,255,255,0.06);color:#6b7280;flex-shrink:0;}
+    .name-empty{text-align:center;color:#4b5563;padding:40px 20px;font-size:14px;}
+    .name-count{font-size:12px;color:#6b7280;text-align:center;padding:8px 0;}
+
+    /* 확인 모달 */
+    .modal-overlay{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.6);backdrop-filter:blur(4px);z-index:100;align-items:center;justify-content:center;padding:20px;}
+    .modal-overlay.active{display:flex;}
+    .modal-box{background:linear-gradient(160deg,#0d2137,#0a1628);border:1.5px solid rgba(255,255,255,0.1);border-radius:24px;padding:32px;max-width:360px;width:100%;text-align:center;animation:modalPop .25s cubic-bezier(.4,0,.2,1);}
+    @keyframes modalPop{from{transform:scale(.85);opacity:0;}to{transform:scale(1);opacity:1;}}
+    .modal-box h3{font-size:20px;font-weight:800;margin-bottom:8px;}
+    .modal-box p{color:#9ca3af;font-size:14px;margin-bottom:24px;line-height:1.6;}
+    .modal-box .highlight{font-weight:800;font-size:18px;}
+    .modal-btns{display:flex;gap:10px;}
+    .modal-btns button{flex:1;padding:14px;border-radius:14px;font-size:15px;font-weight:800;cursor:pointer;border:none;font-family:'Nanum Gothic',sans-serif;transition:all .15s;}
+    .modal-btn-cancel{background:rgba(255,255,255,0.06);color:#9ca3af;}
+    .modal-btn-cancel:hover{background:rgba(255,255,255,0.1);}
+    .modal-btn-confirm{color:#fff;}
+    .modal-btn-confirm:hover{transform:translateY(-1px);}
+
+    /* 관리자 학생 목록 스타일 */
+    .student-item{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.04);}
+    .student-item:last-child{border-bottom:none;}
+    .bulk-input{background:rgba(255,255,255,0.06);border:1.5px solid rgba(255,255,255,0.12);border-radius:12px;padding:12px 16px;color:#f0f0f0;font-size:14px;width:100%;outline:none;min-height:120px;resize:vertical;font-family:'Nanum Gothic',sans-serif;line-height:1.8;}
+    .bulk-input::placeholder{color:#4b5563;}
+  </style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════ HOME ═══════════════════════════════════ -->
+<div id="page-home" class="page active center" style="padding:20px;">
+  <div style="max-width:440px;width:100%;text-align:center;">
+    <div style="font-size:64px;margin-bottom:16px;">🗳️</div>
+    <h1 id="home-title" style="font-size:26px;font-weight:800;margin-bottom:6px;line-height:1.3;"></h1>
+    <p style="color:#6b7280;margin-bottom:28px;font-size:14px;">공정하고 투명한 순차 선거 시스템</p>
+    <div style="display:flex;justify-content:center;gap:10px;margin-bottom:32px;flex-wrap:wrap;" id="home-badges"></div>
+    <div class="card" style="margin-bottom:20px;text-align:left;" id="home-status-card">
+      <div style="font-size:13px;font-weight:700;color:#9ca3af;margin-bottom:14px;">📋 선거 진행 현황</div>
+      <div id="home-status-list"></div>
+    </div>
+    <div class="gap-col">
+      <button class="btn btn-green" id="home-vote-btn" style="font-size:18px;padding:18px 32px;" onclick="goVoterLogin()"></button>
+      <button class="btn btn-ghost" style="font-size:14px;padding:13px;" onclick="showPage('page-admin-login')">⚙️ 관리자 (선생님 전용)</button>
+    </div>
+    <p style="color:#1f2937;font-size:12px;margin-top:20px;" id="home-footer"></p>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════ VOTER NAME SELECT (기존 로그인 → 이름 선택으로 변경) ═══════════════════════════════════ -->
+<div id="page-voter-login" class="page">
+  <div class="topbar">
+    <div class="topbar-inner">
+      <button onclick="showPage('page-home')" style="background:none;border:none;color:#6b7280;cursor:pointer;font-size:22px;padding:0;line-height:1;">←</button>
+      <div style="flex:1;">
+        <div class="topbar-title" id="voter-topbar-title"></div>
+        <div class="topbar-sub" id="voter-topbar-sub">내 이름을 찾아 눌러주세요</div>
+      </div>
+    </div>
+  </div>
+  <div class="content">
+    <div id="voter-login-badge" style="text-align:center;"></div>
+    <div class="name-search-wrap">
+      <span class="search-icon">🔍</span>
+      <input type="text" class="name-search-input" id="name-search" placeholder="이름 또는 번호로 검색..." oninput="filterStudentList()"/>
+    </div>
+    <div id="name-count" class="name-count"></div>
+    <div class="name-list-container" id="name-list-container">
+      <!-- JS로 생성 -->
+    </div>
+    <p style="color:#374151;font-size:12px;text-align:center;">자신의 이름을 찾아 터치해주세요</p>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════ VOTE ═══════════════════════════════════ -->
+<div id="page-vote" class="page">
+  <div class="topbar">
+    <div class="topbar-inner">
+      <button onclick="showPage('page-home')" style="background:none;border:none;color:#6b7280;cursor:pointer;font-size:22px;padding:0;line-height:1;">←</button>
+      <div style="flex:1;">
+        <div class="topbar-title" id="vote-topbar-title"></div>
+        <div class="topbar-sub" id="vote-topbar-sub"></div>
+      </div>
+    </div>
+  </div>
+  <div class="content">
+    <div id="vote-candidate-list" class="gap-col"></div>
+    <button class="btn" id="vote-submit-btn" onclick="doSubmitVote()" disabled>후보자를 선택해주세요</button>
+    <p style="color:#374151;font-size:12px;text-align:center;">투표는 한 번만 가능하며 제출 후 변경할 수 없습니다.</p>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════ DONE ═══════════════════════════════════ -->
+<div id="page-done" class="page center" style="padding:20px;text-align:center;">
+  <canvas class="confetti-canvas" id="confetti-canvas"></canvas>
+  <div>
+    <div style="font-size:88px;margin-bottom:18px;">🎉</div>
+    <h2 style="font-size:28px;font-weight:800;margin-bottom:10px;">투표 완료!</h2>
+    <p style="color:#9ca3af;font-size:15px;margin-bottom:6px;" id="done-name"></p>
+    <p style="font-size:13px;margin-bottom:8px;" id="done-pos"></p>
+    <p style="color:#4b5563;font-size:13px;margin-bottom:36px;">다음 선거가 시작되면 다시 투표해 주세요.</p>
+    <button class="btn btn-green" style="width:auto;padding:14px 36px;" onclick="resetVoter()">🏠 홈으로</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════ ADMIN LOGIN ═══════════════════════════════════ -->
+<div id="page-admin-login" class="page center" style="padding:20px;">
+  <div style="max-width:370px;width:100%;" class="card">
+    <button onclick="showPage('page-home')" style="background:none;border:none;color:#6b7280;cursor:pointer;font-size:14px;margin-bottom:16px;padding:0;">← 홈으로</button>
+    <h2 style="font-size:22px;font-weight:800;margin-bottom:6px;">⚙️ 관리자 로그인</h2>
+    <p style="color:#6b7280;font-size:13px;margin-bottom:22px;">초기 비밀번호: teacher123</p>
+    <div class="gap-col">
+      <input type="password" class="input" id="admin-pw-input" placeholder="비밀번호" onkeydown="if(event.key==='Enter')doAdminLogin()"/>
+      <div id="admin-login-error" style="display:none;color:#ff6b6b;font-size:13px;"></div>
+      <button class="btn btn-green" onclick="doAdminLogin()">로그인</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════ ADMIN ═══════════════════════════════════ -->
+<div id="page-admin" class="page">
+  <div class="topbar">
+    <div class="topbar-inner">
+      <div style="flex:1;">
+        <div class="topbar-title">⚙️ 관리자 패널</div>
+        <div class="topbar-sub" id="admin-topbar-sub"></div>
+      </div>
+      <button class="btn btn-green" style="width:auto;padding:9px 18px;font-size:13px;" onclick="showPage('page-home')">홈으로</button>
+    </div>
+  </div>
+  <div class="content">
+
+    <!-- 선거 단계 제어 -->
+    <div class="card">
+      <div class="section-title">🎬 선거 단계 제어</div>
+      <div id="admin-phase-list"></div>
+      <button class="btn btn-red" style="margin-top:14px;" onclick="doResetAll()">🗑️ 전체 초기화 (결과 + 기록 + 진행상태)</button>
+    </div>
+
+    <!-- 실시간 결과 -->
+    <div class="card">
+      <div class="section-title">📊 실시간 결과 (관리자 전용)</div>
+      <div style="display:flex;gap:6px;margin-bottom:22px;background:rgba(255,255,255,0.04);padding:5px;border-radius:14px;" id="result-tabs"></div>
+      <div id="result-content"></div>
+    </div>
+
+    <!-- 선거 설정 -->
+    <div class="card">
+      <div class="section-title">📋 선거 설정</div>
+      <div class="gap-col">
+        <div><label class="label">선거 제목</label><input class="input" id="election-title-input" placeholder="2024년 학급 임원 선거"/></div>
+        <button class="btn btn-blue" onclick="saveTitleAndPassword()">저장하기</button>
+      </div>
+    </div>
+
+    <!-- 비밀번호 변경 -->
+    <div class="card">
+      <div class="section-title">🔑 비밀번호 변경</div>
+      <div class="gap-col">
+        <div><label class="label">현재 비밀번호</label><input type="password" class="input" id="pw-old" placeholder="현재 비밀번호"/></div>
+        <div><label class="label">새 비밀번호</label><input type="password" class="input" id="pw-new" placeholder="새 비밀번호 (4자 이상)"/></div>
+        <div><label class="label">새 비밀번호 확인</label><input type="password" class="input" id="pw-confirm" placeholder="새 비밀번호 재입력"/></div>
+        <div id="pw-msg" style="display:none;font-size:13px;padding:10px 14px;border-radius:10px;"></div>
+        <button class="btn btn-blue" onclick="doChangePassword()">🔐 비밀번호 변경하기</button>
+      </div>
+    </div>
+
+    <!-- ★★★ 학생 명단 관리 (새로 추가) ★★★ -->
+    <div class="card">
+      <div class="section-title">👨‍🎓 학생 명단 관리</div>
+      <p style="color:#6b7280;font-size:12px;margin-bottom:16px;">투표 시 학생들이 자기 이름을 선택할 수 있도록 명단을 등록하세요.</p>
+
+      <!-- 일괄 등록 -->
+      <div class="gap-col" style="margin-bottom:20px;">
+        <div>
+          <label class="label">📝 일괄 등록 (한 줄에 한 명, "번호 이름" 형식)</label>
+          <textarea class="bulk-input" id="bulk-students" placeholder="1 홍길동
+2 김민수
+3 이서연
+4 박지호
+..."></textarea>
+        </div>
+        <button class="btn btn-green" onclick="doBulkAddStudents()">📋 일괄 등록하기</button>
+      </div>
+
+      <!-- 개별 등록 -->
+      <div style="border-top:1px solid rgba(255,255,255,0.06);padding-top:16px;margin-bottom:16px;">
+        <label class="label" style="margin-bottom:10px;">➕ 개별 등록</label>
+        <div class="gap-row">
+          <div style="width:80px;"><input class="input" id="new-student-num" placeholder="번호" style="text-align:center;"/></div>
+          <div style="flex:1;"><input class="input" id="new-student-name" placeholder="이름" onkeydown="if(event.key==='Enter')doAddStudent()"/></div>
+          <button class="btn btn-green" style="width:auto;padding:12px 18px;white-space:nowrap;" onclick="doAddStudent()">추가</button>
+        </div>
+      </div>
+
+      <!-- 등록된 학생 목록 -->
+      <div style="border-top:1px solid rgba(255,255,255,0.06);padding-top:16px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <span style="font-size:13px;font-weight:700;color:#9ca3af;" id="student-count-label">등록된 학생 (0명)</span>
+          <button onclick="doDeleteAllStudents()" style="background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.25);color:#f87171;border-radius:8px;padding:5px 12px;cursor:pointer;font-size:11px;font-weight:700;font-family:'Nanum Gothic',sans-serif;">전체 삭제</button>
+        </div>
+        <div id="admin-student-list" style="max-height:300px;overflow-y:auto;"></div>
+      </div>
+    </div>
+
+    <!-- 후보자 등록 -->
+    <div class="card">
+      <div class="section-title">➕ 후보자 등록</div>
+      <div class="gap-col">
+        <div class="gap-row">
+          <div style="flex:1;"><label class="label">이름</label><input class="input" id="new-name" placeholder="홍길동"/></div>
+          <div style="flex:1;"><label class="label">직책</label>
+            <select class="input" id="new-position">
+              <option value="회장">👑 회장</option>
+              <option value="남자부회장">🧑‍💼 남자부회장</option>
+              <option value="여자부회장">👩‍💼 여자부회장</option>
+            </select>
+          </div>
+        </div>
+        <div><label class="label">선거 공약 / 슬로건</label><input class="input" id="new-slogan" placeholder="최선을 다하겠습니다!"/></div>
+        <div class="gap-row">
+          <div style="flex:1;"><label class="label">이모지</label>
+            <select class="input" id="new-emoji">
+              <option>😊</option><option>😄</option><option>🌟</option><option>🔥</option>
+              <option>💪</option><option>🎯</option><option>🌈</option><option>🦁</option>
+              <option>🦊</option><option>🐯</option><option>🌺</option><option>⚡</option>
+              <option>🚀</option><option>🎨</option><option>🏆</option><option>🎪</option>
+            </select>
+          </div>
+          <div style="flex:1;"><label class="label">색상</label><input type="color" class="input" id="new-color" value="#52b788" style="height:46px;padding:6px;cursor:pointer;"/></div>
+        </div>
+        <button class="btn btn-green" onclick="doAddCandidate()">후보자 등록하기</button>
+      </div>
+    </div>
+
+    <!-- 후보자 목록 -->
+    <div class="card">
+      <div class="section-title">👥 등록된 후보자</div>
+      <div id="admin-candidate-list"></div>
+    </div>
+
+    <!-- 투표 내역 -->
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+        <div class="section-title" style="margin:0;" id="log-title">🕵️ 투표 내역 (0건)</div>
+        <span style="font-size:11px;color:#4b5563;background:rgba(255,255,255,0.05);padding:3px 10px;border-radius:99px;">관리자 전용</span>
+      </div>
+      <div style="overflow-x:auto;"><table id="vote-log-table"><thead><tr><th>번호</th><th>이름</th><th>선거</th><th>투표 후보</th><th>시각</th><th>기기</th><th>브라우저</th><th>화면</th><th>핑거프린트</th></tr></thead><tbody id="vote-log-body"></tbody></table></div>
+      <p id="vote-log-empty" style="color:#6b7280;text-align:center;padding:24px 0;font-size:14px;">아직 투표 기록이 없습니다.</p>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══════════════════════ 본인 확인 모달 ═══════════════════════ -->
+<div class="modal-overlay" id="confirm-modal">
+  <div class="modal-box">
+    <div style="font-size:48px;margin-bottom:12px;">👋</div>
+    <h3>본인 확인</h3>
+    <p id="confirm-modal-text"></p>
+    <div class="modal-btns">
+      <button class="modal-btn-cancel" onclick="closeConfirmModal()">아니요</button>
+      <button class="modal-btn-confirm" id="confirm-modal-ok" onclick="confirmStudentSelect()">네, 맞아요!</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════════════════════════
+// ⚠️  아래 두 줄을 Supabase 프로젝트 값으로 교체하세요
+const SUPABASE_URL  = 'https://nzydaunlhizmxcliwyvh.supabase.co';
+const SUPABASE_KEY  = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im56eWRhdW5saGl6bXhjbGl3eXZoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzMyOTU0MjAsImV4cCI6MjA4ODg3MTQyMH0.tmaRjj4V-D8Nqx62ibmuejs4gui_rH_gp5DEcXu2lpI';
+// ══════════════════════════════════════════════════════════════
+
+const { createClient } = supabase;
+const db = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const POSITIONS  = ["회장", "남자부회장", "여자부회장"];
+const COLORS     = {"회장":"#FFD93D","남자부회장":"#4D96FF","여자부회장":"#FF6B9D"};
+const EMOJIS     = {"회장":"👑","남자부회장":"🧑‍💼","여자부회장":"👩‍💼"};
+const MEDALS     = ["🥇","🥈","🥉"];
+
+// ── 앱 상태 ──
+let state = {
+  title: "2024년 학급 임원 선거",
+  adminPassword: "teacher123",
+  activePosition: null,
+  closedPositions: [],
+  candidates: [],
+  voteLogs: [],
+  students: [],       // ★ 학생 명단 추가
+};
+let voter = { number:"", name:"" };
+let selectedCandidateId = null;
+let adminResultTab = 0;
+let pendingStudent = null;  // ★ 모달 확인 대기 중인 학생
+
+// ── 기기 정보 ──
+function getDeviceInfo() {
+  const ua = navigator.userAgent;
+  let device = "알 수 없음";
+  if (/iPhone/.test(ua)) device="iPhone";
+  else if (/iPad/.test(ua)) device="iPad";
+  else if (/Android.*Mobile/.test(ua)) device="Android 폰";
+  else if (/Android/.test(ua)) device="Android 태블릿";
+  else if (/Macintosh/.test(ua)) device="Mac";
+  else if (/Windows/.test(ua)) device="Windows PC";
+  else if (/Linux/.test(ua)) device="Linux";
+  let browser = "알 수 없음";
+  if (/Edg\//.test(ua)) browser="Edge";
+  else if (/OPR\/|Opera/.test(ua)) browser="Opera";
+  else if (/Chrome\//.test(ua)) browser="Chrome";
+  else if (/Safari\//.test(ua)) browser="Safari";
+  else if (/Firefox\//.test(ua)) browser="Firefox";
+  const screenRes = `${window.screen.width}×${window.screen.height}`;
+  const raw = `${ua}|${screenRes}|${navigator.language}`;
+  let hash = 0;
+  for (let i=0;i<raw.length;i++) hash=((hash<<5)-hash+raw.charCodeAt(i))|0;
+  const fingerprint = Math.abs(hash).toString(16).toUpperCase().padStart(8,"0");
+  return {device, browser, screenRes, fingerprint};
+}
+
+// ── 유틸 ──
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0,0);
+}
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2500);
+}
+function getPhase(pos) {
+  if (state.closedPositions.includes(pos)) return "closed";
+  if (state.activePosition === pos) return "active";
+  return "pending";
+}
+
+// ══════════════════════════════════════════════════════════════
+// SUPABASE — 초기 로드 + 실시간 구독
+// ══════════════════════════════════════════════════════════════
+async function loadAll() {
+  // 선거 상태
+  const {data:es} = await db.from('election_state').select('*').eq('id',1).single();
+  if (es) {
+    state.title = es.title || state.title;
+    state.adminPassword = es.admin_password || state.adminPassword;
+    state.activePosition = es.active_position || null;
+    state.closedPositions = es.closed_positions || [];
+  }
+  // 후보자
+  const {data:cands} = await db.from('candidates').select('*').order('position').order('name');
+  state.candidates = cands || [];
+  // 투표 기록
+  const {data:logs} = await db.from('vote_log').select('*').order('voted_at', {ascending:false});
+  state.voteLogs = logs || [];
+  // ★ 학생 명단
+  const {data:students} = await db.from('students').select('*').order('number');
+  state.students = students || [];
+
+  renderAll();
+}
+
+// 실시간 구독
+function subscribeRealtime() {
+  db.channel('election-changes')
+    .on('postgres_changes', {event:'*', schema:'public', table:'election_state'}, async () => {
+      const {data} = await db.from('election_state').select('*').eq('id',1).single();
+      if (data) {
+        state.title = data.title;
+        state.adminPassword = data.admin_password;
+        state.activePosition = data.active_position || null;
+        state.closedPositions = data.closed_positions || [];
+      }
+      renderAll();
+    })
+    .on('postgres_changes', {event:'*', schema:'public', table:'candidates'}, async () => {
+      const {data} = await db.from('candidates').select('*').order('position').order('name');
+      state.candidates = data || [];
+      renderAll();
+    })
+    .on('postgres_changes', {event:'INSERT', schema:'public', table:'vote_log'}, async () => {
+      const {data} = await db.from('vote_log').select('*').order('voted_at',{ascending:false});
+      state.voteLogs = data || [];
+      renderVoteLog();
+      renderResults();
+    })
+    .on('postgres_changes', {event:'*', schema:'public', table:'students'}, async () => {
+      const {data} = await db.from('students').select('*').order('number');
+      state.students = data || [];
+      renderAdminStudentList();
+    })
+    .subscribe();
+}
+
+// ══════════════════════════════════════════════════════════════
+// RENDER
+// ══════════════════════════════════════════════════════════════
+function renderAll() {
+  renderHome();
+  renderAdmin();
+}
+
+/* ── HOME ── */
+function renderHome() {
+  document.getElementById('home-title').textContent = state.title;
+  const badgeEl = document.getElementById('home-badges');
+  badgeEl.innerHTML = POSITIONS.map(p =>
+    `<span class="badge" style="color:${COLORS[p]};background:${COLORS[p]}15;border:1px solid ${COLORS[p]}44;">${EMOJIS[p]} ${p}</span>`
+  ).join('');
+  const listEl = document.getElementById('home-status-list');
+  listEl.innerHTML = POSITIONS.map(pos => {
+    const phase = getPhase(pos);
+    const c = COLORS[pos];
+    const count = state.voteLogs.filter(l=>l.position===pos).length;
+    const label = phase==="closed"?"✅ 완료":phase==="active"?"🔴 진행 중":"⏳ 대기";
+    const bg    = phase==="active"?`${c}12`:"transparent";
+    const border= phase==="active"?`1.5px solid ${c}44`:"1.5px solid transparent";
+    const nameColor = phase==="active"?c:phase==="closed"?"#9ca3af":"#6b7280";
+    const countStr = phase==="closed"?`<span style="font-size:12px;color:#4b5563;">${count}명 참여</span>`
+                   : phase==="active"?`<span style="font-size:12px;color:${c};">${count}명 참여 중</span>`:"";
+    return `<div style="display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:14px;background:${bg};border:${border};margin-bottom:8px;">
+      <span style="font-size:22px;">${EMOJIS[pos]}</span>
+      <span style="flex:1;font-weight:700;color:${nameColor};font-size:15px;">${pos}</span>
+      <span style="font-size:12px;font-weight:700;padding:4px 12px;border-radius:99px;background:${phase==="active"?"rgba(255,100,100,0.15)":phase==="closed"?"rgba(82,183,136,0.12)":"rgba(255,255,255,0.04)"};color:${phase==="active"?"#ff6b6b":phase==="closed"?"#52b788":"#4b5563"};">${label}</span>
+      ${countStr}
+    </div>`;
+  }).join('');
+  const btn = document.getElementById('home-vote-btn');
+  const allDone = state.closedPositions.length === POSITIONS.length;
+  if (state.activePosition) {
+    const c = COLORS[state.activePosition];
+    btn.style.background = `linear-gradient(135deg,${c}cc,${c}88)`;
+    btn.style.color = "#000";
+    btn.textContent = `${EMOJIS[state.activePosition]} ${state.activePosition} 투표하기`;
+    btn.disabled = false;
+  } else {
+    btn.style.background = "rgba(255,255,255,0.08)";
+    btn.style.color = "#9ca3af";
+    btn.style.boxShadow = "none";
+    btn.textContent = allDone ? "🎉 모든 선거가 완료되었습니다" : "⏸️ 대기 중 (선생님이 시작하면 활성화)";
+    btn.disabled = true;
+  }
+  document.getElementById('home-footer').textContent = `총 투표 건수: ${state.voteLogs.length}건`;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   ★★★ 이름 선택 방식 (기존 doVoterLogin 대체) ★★★
+   ══════════════════════════════════════════════════════════════ */
+
+function goVoterLogin() {
+  if (!state.activePosition) return;
+  const pos = state.activePosition;
+  const c = COLORS[pos];
+
+  // 상단 바 업데이트
+  document.getElementById('voter-topbar-title').innerHTML = 
+    `<span style="color:${c}">${EMOJIS[pos]} ${pos} 선거</span>`;
+  document.getElementById('voter-topbar-sub').textContent = '내 이름을 찾아 눌러주세요';
+
+  // 배지
+  document.getElementById('voter-login-badge').innerHTML =
+    `<span class="badge" style="color:${c};background:${c}18;border:1px solid ${c}44;font-size:14px;">${EMOJIS[pos]} ${pos} 선거 · 본인 이름을 선택하세요</span>`;
+
+  // 검색 초기화
+  document.getElementById('name-search').value = '';
+
+  // 학생 리스트 렌더링
+  renderStudentList();
+  showPage('page-voter-login');
+
+  // 검색창에 포커스
+  setTimeout(() => document.getElementById('name-search').focus(), 300);
+}
+
+// 학생 목록 렌더링 (투표 여부 표시 포함)
+async function renderStudentList(filter = '') {
+  const container = document.getElementById('name-list-container');
+  const countEl = document.getElementById('name-count');
+  const pos = state.activePosition;
+  const col = COLORS[pos];
+
+  if (state.students.length === 0) {
+    container.innerHTML = `<div class="name-empty">
+      <div style="font-size:36px;margin-bottom:10px;">📭</div>
+      <p>등록된 학생 명단이 없습니다.</p>
+      <p style="margin-top:6px;font-size:12px;">관리자에게 문의해주세요.</p>
+    </div>`;
+    countEl.textContent = '';
+    return;
+  }
+
+  // 현재 선거의 투표 완료자 키 목록 가져오기
+  const {data:votedData} = await db.from('voted_voters').select('voter_key').like('voter_key', `${pos}::%`);
+  const votedKeys = new Set((votedData || []).map(v => v.voter_key));
+
+  // 필터링
+  const filtered = state.students.filter(s => {
+    if (!filter) return true;
+    return s.name.includes(filter) || String(s.number).includes(filter);
+  });
+
+  // 투표/미투표 카운트
+  const totalVoted = state.students.filter(s => votedKeys.has(`${pos}::${s.number}-${s.name}`)).length;
+  countEl.innerHTML = `전체 ${state.students.length}명 · <span style="color:#52b788;">투표 ${totalVoted}명</span> · <span style="color:${col};">미투표 ${state.students.length - totalVoted}명</span>`;
+
+  if (filtered.length === 0) {
+    container.innerHTML = `<div class="name-empty">
+      <div style="font-size:28px;margin-bottom:8px;">🔍</div>
+      <p>검색 결과가 없습니다</p>
+    </div>`;
+    return;
+  }
+
+  container.innerHTML = filtered.map(s => {
+    const key = `${pos}::${s.number}-${s.name}`;
+    const isVoted = votedKeys.has(key);
+    return `<div class="name-item ${isVoted ? 'voted' : ''}" 
+                 onclick="${isVoted ? 'alertVoted()' : `onStudentClick(${s.number}, '${s.name.replace(/'/g, "\\'")}')`}"
+                 ${isVoted ? '' : `ontouchstart="this.style.background='rgba(82,183,136,0.12)'" ontouchend="this.style.background=''"`}>
+      <div class="name-num" style="background:${isVoted ? 'rgba(255,255,255,0.08)' : `linear-gradient(135deg,${col}cc,${col}66)`};">${s.number}</div>
+      <div class="name-text" style="${isVoted ? 'color:#4b5563;' : ''}">${s.name}</div>
+      ${isVoted ? '<div class="voted-badge">✅ 투표완료</div>' : `<div style="color:#374151;font-size:18px;">›</div>`}
+    </div>`;
+  }).join('');
+}
+
+function filterStudentList() {
+  const keyword = document.getElementById('name-search').value.trim();
+  renderStudentList(keyword);
+}
+
+function alertVoted() {
+  toast('⚠️ 이미 투표를 완료한 학생입니다.');
+}
+
+// 학생 이름 클릭 → 본인확인 모달
+function onStudentClick(number, name) {
+  pendingStudent = { number: String(number), name };
+  const pos = state.activePosition;
+  const col = COLORS[pos];
+
+  document.getElementById('confirm-modal-text').innerHTML = 
+    `<span class="highlight" style="color:${col};">${number}번 ${name}</span><br>학생 본인이 맞습니까?`;
+
+  const okBtn = document.getElementById('confirm-modal-ok');
+  okBtn.style.background = `linear-gradient(135deg,${col}cc,${col}88)`;
+  okBtn.style.color = '#000';
+
+  document.getElementById('confirm-modal').classList.add('active');
+}
+
+function closeConfirmModal() {
+  document.getElementById('confirm-modal').classList.remove('active');
+  pendingStudent = null;
+}
+
+function confirmStudentSelect() {
+  if (!pendingStudent) return;
+  document.getElementById('confirm-modal').classList.remove('active');
+
+  voter = { number: pendingStudent.number, name: pendingStudent.name };
+  pendingStudent = null;
+
+  renderVotePage();
+  showPage('page-vote');
+}
+
+/* ── VOTE PAGE ── */
+function renderVotePage() {
+  const pos  = state.activePosition;
+  const col  = COLORS[pos];
+  document.getElementById('vote-topbar-title').innerHTML = `<span style="color:${col}">${EMOJIS[pos]} ${pos} 선거</span>`;
+  document.getElementById('vote-topbar-sub').textContent = `${voter.number}번 ${voter.name} 학생 · 한 명을 선택해 주세요`;
+  selectedCandidateId = null;
+  const btn = document.getElementById('vote-submit-btn');
+  btn.disabled = true;
+  btn.textContent = "후보자를 선택해주세요";
+  btn.style.background = "rgba(255,255,255,0.08)";
+  btn.style.boxShadow = "none";
+  const cands = state.candidates.filter(c=>c.position===pos);
+  const listEl = document.getElementById('vote-candidate-list');
+  if (cands.length === 0) {
+    listEl.innerHTML = `<div class="card" style="text-align:center;color:#6b7280;padding:48px 24px;"><div style="font-size:44px;margin-bottom:14px;">🕊️</div><p>등록된 후보자가 없습니다.</p></div>`;
+    return;
+  }
+  listEl.innerHTML = cands.map(c => `
+    <div class="cand-card" id="ccard-${c.id}" onclick="selectCandidate('${c.id}')">
+      <div class="cand-avatar" style="background:linear-gradient(135deg,${c.color}88,${c.color}33);border:2px solid ${c.color}66;">${c.emoji}</div>
+      <div style="flex:1;">
+        <div style="font-size:19px;font-weight:800;color:#f0f0f0;">${c.name}</div>
+        <div style="font-size:13px;color:#9ca3af;margin-top:4px;">${c.slogan}</div>
+      </div>
+      <div class="cand-check" id="ccheck-${c.id}"></div>
+    </div>
+  `).join('');
+}
+
+function selectCandidate(id) {
+  const pos = state.activePosition;
+  const col = COLORS[pos];
+  state.candidates.filter(c=>c.position===pos).forEach(c => {
+    const card  = document.getElementById(`ccard-${c.id}`);
+    const check = document.getElementById(`ccheck-${c.id}`);
+    if (!card) return;
+    card.style.background = "rgba(255,255,255,0.04)";
+    card.style.border = "2px solid rgba(255,255,255,0.08)";
+    card.style.transform = "scale(1)";
+    card.style.boxShadow = "none";
+    check.style.background = "transparent";
+    check.style.border = "2px solid rgba(255,255,255,0.15)";
+    check.textContent = "";
+  });
+  selectedCandidateId = id;
+  const card  = document.getElementById(`ccard-${id}`);
+  const check = document.getElementById(`ccheck-${id}`);
+  if (card) {
+    card.style.background = `linear-gradient(135deg,${col}22,${col}08)`;
+    card.style.border = `2px solid ${col}`;
+    card.style.transform = "scale(1.025)";
+    card.style.boxShadow = `0 8px 28px ${col}33`;
+    check.style.background = col;
+    check.style.border = `2px solid ${col}`;
+    check.textContent = "✓";
+  }
+  const btn = document.getElementById('vote-submit-btn');
+  btn.disabled = false;
+  btn.textContent = "✅ 투표 제출하기";
+  btn.style.background = `linear-gradient(135deg,${col}cc,${col}88)`;
+  btn.style.color = "#000";
+  btn.style.boxShadow = `0 4px 20px ${col}55`;
+}
+
+async function doSubmitVote() {
+  if (!selectedCandidateId) return;
+  const btn = document.getElementById('vote-submit-btn');
+  btn.disabled = true; btn.textContent = "제출 중...";
+  const pos = state.activePosition;
+  const key = `${pos}::${voter.number}-${voter.name}`;
+  const {error:dupErr} = await db.from('voted_voters').insert({position:pos, voter_key:key});
+  if (dupErr) { toast("이미 투표하셨습니다."); showPage('page-home'); return; }
+  const cand = state.candidates.find(c=>c.id===selectedCandidateId);
+  await db.from('candidates').update({votes: cand.votes+1}).eq('id', selectedCandidateId);
+  const dev = getDeviceInfo();
+  const now = new Date();
+  const timeStr = `${now.getHours().toString().padStart(2,"0")}:${now.getMinutes().toString().padStart(2,"0")}:${now.getSeconds().toString().padStart(2,"0")}`;
+  await db.from('vote_log').insert({
+    voter_number: voter.number, voter_name: voter.name,
+    position: pos, voted_for: cand.name,
+    voter_key: key, voted_time: timeStr,
+    device: dev.device, browser: dev.browser,
+    screen_res: dev.screenRes, fingerprint: dev.fingerprint,
+  });
+  const col = COLORS[pos];
+  document.getElementById('done-name').textContent = `${voter.name} 학생, 소중한 한 표 감사합니다.`;
+  document.getElementById('done-pos').innerHTML = `<span style="color:${col};font-weight:700;">${EMOJIS[pos]} ${pos}</span> 선거에 참여하셨습니다.`;
+  showPage('page-done');
+  launchConfetti();
+}
+
+function resetVoter() {
+  voter = {number:"",name:""};
+  selectedCandidateId = null;
+  showPage('page-home');
+}
+
+/* ══════════════════════════════════════════════════════════════
+   ADMIN
+   ══════════════════════════════════════════════════════════════ */
+function renderAdmin() {
+  const ap = state.activePosition;
+  document.getElementById('admin-topbar-sub').textContent =
+    ap ? `🔴 ${ap} 진행 중` : state.closedPositions.length===POSITIONS.length ? "✅ 모든 선거 완료" : "⏸️ 대기 중";
+  renderPhaseList();
+  renderResults();
+  renderAdminCandList();
+  renderVoteLog();
+  renderAdminStudentList();
+  if (document.getElementById('election-title-input').value === '')
+    document.getElementById('election-title-input').value = state.title;
+}
+
+function renderPhaseList() {
+  const el = document.getElementById('admin-phase-list');
+  const nextPending = POSITIONS.find(p => getPhase(p)==="pending");
+  el.innerHTML = POSITIONS.map(pos => {
+    const phase = getPhase(pos);
+    const col   = COLORS[pos];
+    const count = state.voteLogs.filter(l=>l.position===pos).length;
+    const isNext = pos===nextPending && !state.activePosition;
+    const statusHtml = phase==="active"
+      ? `<span style="color:${col};font-size:12px;">🔴 진행 중 · ${count}명 참여</span>`
+      : phase==="closed"
+      ? `<span style="color:#52b788;font-size:12px;">✅ 완료 · ${count}명 참여</span>`
+      : isNext ? `<span style="color:#9ca3af;font-size:12px;">다음 선거 예정</span>`
+      : `<span style="color:#4b5563;font-size:12px;">대기 중</span>`;
+    const actionHtml = phase==="pending" && isNext
+      ? `<button onclick="doOpenElection('${pos}')" style="background:linear-gradient(135deg,${col}cc,${col}88);border:none;border-radius:10px;padding:9px 18px;color:#000;font-size:13px;font-weight:800;font-family:'Nanum Gothic',sans-serif;cursor:pointer;white-space:nowrap;">▶ 선거 시작</button>`
+      : phase==="active"
+      ? `<button onclick="doCloseElection()" style="background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.4);border-radius:10px;padding:9px 18px;color:#f87171;font-size:13px;font-weight:800;font-family:'Nanum Gothic',sans-serif;cursor:pointer;white-space:nowrap;">⏹ 선거 종료</button>`
+      : phase==="closed"
+      ? `<span style="font-size:12px;color:#52b788;background:rgba(82,183,136,0.1);padding:6px 12px;border-radius:8px;">완료</span>`
+      : `<span style="font-size:12px;color:#374151;background:rgba(255,255,255,0.04);padding:6px 12px;border-radius:8px;">대기</span>`;
+    return `<div class="phase-row" style="background:${phase==="active"?`${col}12`:"rgba(255,255,255,0.03)"};border-color:${phase==="active"?`${col}55`:"rgba(255,255,255,0.06)"};">
+      <span style="font-size:26px;">${EMOJIS[pos]}</span>
+      <div style="flex:1;">
+        <div style="font-weight:800;color:${phase==="active"?col:phase==="closed"?"#6b7280":"#f0f0f0"};font-size:16px;">${pos}</div>
+        <div style="margin-top:2px;">${statusHtml}</div>
+      </div>
+      ${actionHtml}
+    </div>`;
+  }).join('');
+}
+
+function renderResults() {
+  const tabEl = document.getElementById('result-tabs');
+  tabEl.innerHTML = POSITIONS.map((pos,i) => {
+    const isAct = i===adminResultTab;
+    const col   = COLORS[pos];
+    const phase = getPhase(pos);
+    return `<button onclick="setResultTab(${i})" style="flex:1;padding:9px 6px;border:none;cursor:pointer;background:${isAct?`${col}22`:"transparent"};border-radius:10px;outline:${isAct?`2px solid ${col}55`:"none"};transition:all .2s;display:flex;flex-direction:column;align-items:center;gap:3px;font-family:'Nanum Gothic',sans-serif;">
+      <span style="font-size:18px;">${phase==="closed"?"✅":EMOJIS[pos]}</span>
+      <span style="font-size:11px;font-weight:${isAct?800:600};color:${isAct?col:"#6b7280"};white-space:nowrap;">${pos}</span>
+    </button>`;
+  }).join('');
+  const pos   = POSITIONS[adminResultTab];
+  const col   = COLORS[pos];
+  const phase = getPhase(pos);
+  const cands = [...state.candidates.filter(c=>c.position===pos)].sort((a,b)=>b.votes-a.votes);
+  const total = cands.reduce((s,c)=>s+c.votes,0);
+  const contentEl = document.getElementById('result-content');
+  if (phase==="pending") {
+    contentEl.innerHTML = `<div style="text-align:center;color:#4b5563;padding:32px 0;"><div style="font-size:36px;margin-bottom:10px;">⏳</div><p style="font-size:14px;">아직 시작하지 않은 선거입니다.</p></div>`;
+    return;
+  }
+  if (cands.length===0) {
+    contentEl.innerHTML = `<div style="text-align:center;color:#4b5563;padding:32px 0;"><div style="font-size:36px;margin-bottom:10px;">📭</div><p style="font-size:14px;">등록된 후보자가 없습니다.</p></div>`;
+    return;
+  }
+  contentEl.innerHTML = `
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;">
+      <div style="width:4px;height:20px;border-radius:3px;background:${col};"></div>
+      <span style="font-weight:800;color:${col};font-size:15px;">${EMOJIS[pos]} ${pos}</span>
+      <span style="font-size:12px;color:#6b7280;">총 ${total}표</span>
+      ${phase==="active"?`<span style="font-size:11px;color:#ff6b6b;background:rgba(255,100,100,0.1);padding:2px 8px;border-radius:99px;">🔴 진행 중</span>`:""}
+    </div>
+    ${cands.map((c,i)=>{
+      const pct = total>0?Math.round(c.votes/total*100):0;
+      const bar = i===0?col:i===1?"#4D96FF":"#FF9A3C";
+      return `<div class="result-bar-wrap">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <div style="display:flex;align-items:center;gap:10px;">
+            ${i<3?`<span style="font-size:20px;">${MEDALS[i]}</span>`:""}
+            <span style="font-size:16px;font-weight:700;color:#f0f0f0;">${c.name}</span>
+            <span style="font-size:12px;color:#6b7280;">${c.slogan}</span>
+          </div>
+          <span style="font-size:17px;font-weight:700;color:${bar};white-space:nowrap;">${c.votes}표 (${pct}%)</span>
+        </div>
+        <div class="result-bar-bg"><div class="result-bar-fill" style="width:${pct}%;background:linear-gradient(90deg,${bar},${bar}88);"></div></div>
+      </div>`;
+    }).join('')}
+  `;
+}
+
+function setResultTab(i) { adminResultTab=i; renderResults(); }
+
+function renderAdminCandList() {
+  const el = document.getElementById('admin-candidate-list');
+  el.innerHTML = POSITIONS.map(pos => {
+    const col  = COLORS[pos];
+    const list = state.candidates.filter(c=>c.position===pos);
+    return `<div style="margin-bottom:22px;">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+        <div style="width:3px;height:18px;border-radius:3px;background:${col};"></div>
+        <span style="font-size:14px;font-weight:800;color:${col};">${EMOJIS[pos]} ${pos}</span>
+        <span style="font-size:12px;color:#4b5563;">(${list.length}명)</span>
+      </div>
+      ${list.length===0
+        ? `<p style="color:#374151;font-size:13px;margin-left:11px;">등록 없음</p>`
+        : list.map(c=>`<div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.04);">
+            <span style="font-size:22px;">${c.emoji}</span>
+            <div style="flex:1;"><div style="color:#f0f0f0;font-weight:700;font-size:14px;">${c.name}</div><div style="color:#6b7280;font-size:12px;">${c.slogan}</div></div>
+            <div style="color:#52b788;font-weight:700;font-size:14px;margin-right:6px;">${c.votes}표</div>
+            <button onclick="doDeleteCandidate('${c.id}')" style="background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.25);color:#f87171;border-radius:8px;padding:5px 11px;cursor:pointer;font-size:12px;font-family:'Nanum Gothic',sans-serif;">삭제</button>
+          </div>`).join('')
+      }
+    </div>`;
+  }).join('');
+}
+
+function renderVoteLog() {
+  const logs = state.voteLogs;
+  document.getElementById('log-title').textContent = `🕵️ 투표 내역 (${logs.length}건)`;
+  const tbody = document.getElementById('vote-log-body');
+  const empty = document.getElementById('vote-log-empty');
+  if (logs.length===0) {
+    tbody.innerHTML=''; empty.style.display='block';
+    document.getElementById('vote-log-table').style.display='none'; return;
+  }
+  empty.style.display='none';
+  document.getElementById('vote-log-table').style.display='table';
+  tbody.innerHTML = logs.map(l=>{
+    const col = COLORS[l.position]||"#52b788";
+    return `<tr>
+      <td style="color:#d1d5db;font-weight:700;">${l.voter_number}번</td>
+      <td style="color:#f0f0f0;font-weight:700;">${l.voter_name}</td>
+      <td><span class="tag" style="color:${col};background:${col}15;">${EMOJIS[l.position]} ${l.position}</span></td>
+      <td style="color:#f0f0f0;font-weight:700;">${l.voted_for}</td>
+      <td style="color:#6b7280;font-size:12px;">${l.voted_time||""}</td>
+      <td style="color:#9ca3af;font-size:12px;">${l.device||""}</td>
+      <td style="color:#9ca3af;font-size:12px;">${l.browser||""}</td>
+      <td style="color:#9ca3af;font-size:12px;">${l.screen_res||""}</td>
+      <td><span class="mono" style="color:#4D96FF;background:rgba(77,150,255,0.1);">${l.fingerprint||""}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+/* ══════════════════════════════════════════════════════════════
+   ★★★ 학생 명단 관리 (관리자) ★★★
+   ══════════════════════════════════════════════════════════════ */
+
+function renderAdminStudentList() {
+  const el = document.getElementById('admin-student-list');
+  const label = document.getElementById('student-count-label');
+  label.textContent = `등록된 학생 (${state.students.length}명)`;
+
+  if (state.students.length === 0) {
+    el.innerHTML = `<p style="color:#4b5563;font-size:13px;text-align:center;padding:20px 0;">아직 등록된 학생이 없습니다.</p>`;
+    return;
+  }
+
+  el.innerHTML = state.students.map(s => `
+    <div class="student-item">
+      <div class="name-num" style="background:linear-gradient(135deg,#52b78899,#2d6a4f99);width:30px;height:30px;font-size:12px;">${s.number}</div>
+      <span style="flex:1;font-weight:700;font-size:14px;color:#f0f0f0;">${s.name}</span>
+      <button onclick="doDeleteStudent('${s.id}')" style="background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.25);color:#f87171;border-radius:8px;padding:4px 10px;cursor:pointer;font-size:11px;font-family:'Nanum Gothic',sans-serif;">삭제</button>
+    </div>
+  `).join('');
+}
+
+// 개별 학생 추가
+async function doAddStudent() {
+  const numEl = document.getElementById('new-student-num');
+  const nameEl = document.getElementById('new-student-name');
+  const num = parseInt(numEl.value.trim());
+  const name = nameEl.value.trim();
+
+  if (!num || !name) { toast("번호와 이름을 모두 입력해주세요."); return; }
+
+  // 중복 체크
+  const exists = state.students.find(s => s.number === num && s.name === name);
+  if (exists) { toast("이미 등록된 학생입니다."); return; }
+
+  await db.from('students').insert({ number: num, name });
+
+  // 리로드
+  const {data} = await db.from('students').select('*').order('number');
+  state.students = data || [];
+  renderAdminStudentList();
+
+  numEl.value = '';
+  nameEl.value = '';
+  toast(`${name} 학생이 등록되었습니다!`);
+}
+
+// 일괄 등록
+async function doBulkAddStudents() {
+  const text = document.getElementById('bulk-students').value.trim();
+  if (!text) { toast("명단을 입력해주세요."); return; }
+
+  const lines = text.split('\n').map(l => l.trim()).filter(l => l);
+  const newStudents = [];
+  const errors = [];
+
+  for (const line of lines) {
+    // "번호 이름" 또는 "번호  이름" 또는 "번호\t이름" 형식 파싱
+    const match = line.match(/^(\d+)\s+(.+)$/);
+    if (match) {
+      newStudents.push({ number: parseInt(match[1]), name: match[2].trim() });
+    } else {
+      errors.push(line);
+    }
+  }
+
+  if (newStudents.length === 0) {
+    toast("올바른 형식의 데이터가 없습니다. '번호 이름' 형식으로 입력해주세요.");
+    return;
+  }
+
+  // 기존 명단과 중복 제거
+  const existingKeys = new Set(state.students.map(s => `${s.number}-${s.name}`));
+  const toInsert = newStudents.filter(s => !existingKeys.has(`${s.number}-${s.name}`));
+
+  if (toInsert.length > 0) {
+    await db.from('students').insert(toInsert);
+  }
+
+  // 리로드
+  const {data} = await db.from('students').select('*').order('number');
+  state.students = data || [];
+  renderAdminStudentList();
+
+  document.getElementById('bulk-students').value = '';
+  let msg = `${toInsert.length}명 등록 완료!`;
+  if (errors.length > 0) msg += ` (${errors.length}줄 형식 오류)`;
+  if (newStudents.length - toInsert.length > 0) msg += ` (${newStudents.length - toInsert.length}명 중복 제외)`;
+  toast(msg);
+}
+
+// 학생 개별 삭제
+async function doDeleteStudent(id) {
+  await db.from('students').delete().eq('id', id);
+  const {data} = await db.from('students').select('*').order('number');
+  state.students = data || [];
+  renderAdminStudentList();
+}
+
+// 학생 전체 삭제
+async function doDeleteAllStudents() {
+  if (!confirm("등록된 모든 학생 명단을 삭제하시겠습니까?")) return;
+  await db.from('students').delete().neq('id', 0);
+  state.students = [];
+  renderAdminStudentList();
+  toast("학생 명단이 삭제되었습니다.");
+}
+
+// ══════════════════════════════════════════════════════════════
+// ADMIN ACTIONS
+// ══════════════════════════════════════════════════════════════
+async function doOpenElection(pos) {
+  if (!confirm(`"${pos}" 선거를 지금 시작하시겠습니까?`)) return;
+  await db.from('election_state').update({active_position: pos}).eq('id',1);
+}
+async function doCloseElection() {
+  if (!state.activePosition) return;
+  if (!confirm(`"${state.activePosition}" 선거를 종료하시겠습니까?`)) return;
+  const newClosed = [...state.closedPositions, state.activePosition];
+  await db.from('election_state').update({active_position:null, closed_positions:newClosed}).eq('id',1);
+}
+async function doResetAll() {
+  if (!confirm("모든 데이터를 초기화하시겠습니까?\n투표 결과, 기록, 진행 상태가 모두 삭제됩니다.")) return;
+  await db.from('election_state').update({active_position:null, closed_positions:[]}).eq('id',1);
+  await db.from('candidates').update({votes:0}).neq('id','');
+  await db.from('vote_log').delete().neq('id',0);
+  await db.from('voted_voters').delete().neq('id',0);
+  toast("초기화 완료!");
+}
+async function saveTitleAndPassword() {
+  const title = document.getElementById('election-title-input').value.trim();
+  if (!title) { toast("제목을 입력해주세요."); return; }
+  await db.from('election_state').update({title}).eq('id',1);
+  toast("저장되었습니다!");
+}
+async function doChangePassword() {
+  const old_ = document.getElementById('pw-old').value;
+  const nw   = document.getElementById('pw-new').value;
+  const conf = document.getElementById('pw-confirm').value;
+  const msg  = document.getElementById('pw-msg');
+  const show = (text,ok) => { msg.textContent=text; msg.style.display='block'; msg.style.color=ok?"#6ee7b7":"#ff6b6b"; msg.style.background=ok?"rgba(110,231,183,0.1)":"rgba(255,107,107,0.1)"; };
+  if (!old_||!nw||!conf) { show("모든 항목을 입력해주세요.",false); return; }
+  if (old_!==state.adminPassword) { show("현재 비밀번호가 틀렸습니다.",false); return; }
+  if (nw.length<4) { show("새 비밀번호는 4자리 이상이어야 합니다.",false); return; }
+  if (nw!==conf) { show("새 비밀번호가 일치하지 않습니다.",false); return; }
+  await db.from('election_state').update({admin_password:nw}).eq('id',1);
+  document.getElementById('pw-old').value='';
+  document.getElementById('pw-new').value='';
+  document.getElementById('pw-confirm').value='';
+  show("✅ 비밀번호가 변경되었습니다!",true);
+  setTimeout(()=>msg.style.display='none',3000);
+}
+async function doAddCandidate() {
+  const name = document.getElementById('new-name').value.trim();
+  if (!name) { toast("이름을 입력해주세요."); return; }
+  const pos    = document.getElementById('new-position').value;
+  const slogan = document.getElementById('new-slogan').value.trim() || "최선을 다하겠습니다!";
+  const emoji  = document.getElementById('new-emoji').value;
+  const color  = document.getElementById('new-color').value;
+  const id     = Date.now().toString();
+  await db.from('candidates').insert({id, name, position:pos, slogan, emoji, color, votes:0});
+  document.getElementById('new-name').value='';
+  document.getElementById('new-slogan').value='';
+  toast(`${name} 후보자가 등록되었습니다!`);
+}
+async function doDeleteCandidate(id) {
+  if (!confirm("후보자를 삭제하시겠습니까?")) return;
+  await db.from('candidates').delete().eq('id',id);
+}
+
+// ── 관리자 로그인 ──
+function doAdminLogin() {
+  const pw  = document.getElementById('admin-pw-input').value;
+  const err = document.getElementById('admin-login-error');
+  if (pw === state.adminPassword) {
+    err.style.display='none';
+    document.getElementById('admin-pw-input').value='';
+    showPage('page-admin');
+    renderAdmin();
+  } else {
+    err.textContent="비밀번호가 틀렸습니다."; err.style.display='block';
+  }
+}
+
+// ── 컨페티 ──
+function launchConfetti() {
+  const canvas = document.getElementById('confetti-canvas');
+  canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+  const ctx = canvas.getContext('2d');
+  const pieces = Array.from({length:120},()=>({
+    x:Math.random()*canvas.width, y:Math.random()*canvas.height-canvas.height,
+    w:Math.random()*10+5, h:Math.random()*6+3,
+    color:["#FF6B6B","#FFD93D","#6BCB77","#4D96FF","#C77DFF","#FF9A3C"][Math.floor(Math.random()*6)],
+    rot:Math.random()*360, speed:Math.random()*3+1, rs:(Math.random()-.5)*4,
+  }));
+  let f, done=false;
+  setTimeout(()=>done=true, 4000);
+  const go=()=>{
+    if(done){ctx.clearRect(0,0,canvas.width,canvas.height);return;}
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    pieces.forEach(p=>{
+      ctx.save();ctx.translate(p.x+p.w/2,p.y+p.h/2);ctx.rotate(p.rot*Math.PI/180);
+      ctx.fillStyle=p.color;ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h);ctx.restore();
+      p.y+=p.speed;p.rot+=p.rs;if(p.y>canvas.height)p.y=-20;
+    });
+    f=requestAnimationFrame(go);
+  };
+  go();
+}
+
+
+// ★ 기본 학생 명단 (앱 시작 시 students 테이블이 비어있으면 자동 등록)
+const DEFAULT_STUDENTS = [
+  {number:1,name:"강하린"},{number:2,name:"국민준"},{number:3,name:"권나은"},
+  {number:4,name:"김금지"},{number:5,name:"김정환"},{number:6,name:"김채원"},
+  {number:7,name:"노강민"},{number:8,name:"박소연"},{number:9,name:"배민호"},
+  {number:10,name:"배수민"},{number:11,name:"신정민"},{number:12,name:"양세민"},
+  {number:13,name:"이누리"},{number:14,name:"이수민"},{number:15,name:"이승현"},
+  {number:16,name:"이정빈"},{number:17,name:"임재권"},{number:18,name:"정서윤"},
+  {number:19,name:"진윤우"},{number:20,name:"진혜윤"},{number:21,name:"허정록"},
+  {number:22,name:"황정빈"},
+];
+
+async function autoRegisterStudents() {
+  if (state.students.length === 0) {
+    console.log("학생 명단이 비어있어 기본 명단을 자동 등록합니다...");
+    await db.from('students').insert(DEFAULT_STUDENTS);
+    const {data} = await db.from('students').select('*').order('number');
+    state.students = data || [];
+    renderAdminStudentList();
+    console.log(`${state.students.length}명 자동 등록 완료!`);
+  }
+}
+
+// ── 시작 ──
+loadAll().then(() => { subscribeRealtime(); autoRegisterStudents(); });
+</script>
+</body>
+</html>
